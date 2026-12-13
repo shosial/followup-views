@@ -94,7 +94,7 @@ function item(x,intro){if(!intro&&isHold(x))return holdCard(x);
   const course=[e.course||x.course,e.chapter||x.chapter].filter(Boolean).join(' · ');
   const link=wa(x.phone);
   const nt=[x.notes,x.issue].filter(Boolean).join(' | ');
-  const upd=D.api&&D.api.url?`<button data-u="${intro?'intro':'track'}" data-p="${esc(x.phone)}" style="margin-inline-start:6px;padding:5px 12px;font-size:13px">עדכון</button>${x.phone?` <button data-ac="${esc(x.phone)}" data-an="${esc(x.name)}" style="padding:5px 12px;font-size:13px">גישות</button>`:''}`:'';
+  const upd=D.api&&D.api.url?`<button data-u="${intro?'intro':'track'}" data-p="${esc(x.phone)}" style="margin-inline-start:6px;padding:5px 12px;font-size:13px">עדכון</button>${x.phone&&!/בוטל|ביטל|לא פעיל/.test(x.status||'')?` <button data-ac="${esc(x.phone)}" data-an="${esc(x.name)}" style="padding:5px 12px;font-size:13px">גישות</button>`:''}`:'';
   return`<div class="card"${pr?` style="border-inline-start:5px solid ${PB[pr]}"`:''}><div class="row"><div><div class="name">${esc(x.name)}</div><div class="meta tnum">${esc(x.phone)}${course?' · '+esc(course):''}${intro&&x.callDate?' · שיחת היכרות '+esc(x.callDate)+(x.callTime?' '+esc(x.callTime):''):''}</div></div><div>${link?`<a class="btn wa" href="${link}" target="_blank" rel="noopener">וואטסאפ</a>`:''}${upd}</div></div><div>${pills}</div>${e.srNote?`<div class="note" style="border-inline-start:4px solid var(--w);background:var(--ws);font-weight:600">הערה משיריאל: ${esc(e.srNote)}</div>`:''}${nt?`<div class="note">${esc(nt)}</div>`:''}</div>`}
 function list(arr,intro){
   const q=Q.trim().toLowerCase(),qd=q.replace(/\D/g,'');
