@@ -144,7 +144,7 @@ function noyView(L){
   '<div id="changeBox" class="card hide"><div class="step">שינוי שעה</div>'+
   '<div class="warn">קודם מתקשרים לתלמיד וקובעים איתו שעה חדשה. רק אחרי שהוא הסכים, ממלאים כאן.</div>'+
   '<div class="lbl">השעה החדשה שקבעת עם התלמיד</div><input type="datetime-local" id="newT" value="'+(req?toLocalInput(req):'')+'">'+
-  '<div class="lbl">עד שעה (לא חובה, לטווח שעות כמו 14:00-16:00)</div><input type="time" id="newE" value="'+esc(L.e||'')+'">'+
+  '<div class="lbl">עד שעה: רק אם נקבע טווח ולא שעה מדויקת (לרוב להשאיר ריק)</div><input type="time" id="newE" value="">'+
   '<label class="chk"><input type="checkbox" id="agreed"> דיברתי עם התלמיד בטלפון והוא אישר את השעה החדשה</label>'+
   '<button class="primary" id="bSaveChange">שמירת השעה החדשה</button><button class="ghost" id="bBack">חזרה</button></div>'+
   '<div id="msg" class="small"></div>';
@@ -157,7 +157,7 @@ function noyView(L){
     var v=document.getElementById('newT').value,d=parseLocal(v);
     if(!d){alert('צריך לבחור תאריך ושעה');return}
     if(!document.getElementById('agreed').checked){alert('אפשר לשנות שעה רק אחרי שיחה טלפונית עם התלמיד. סמני שדיברת איתו והוא הסכים.');return}
-    send(L,{kind:'change',t:v,e:document.getElementById('newE').value,agreed:true},this)};
+    var ev=document.getElementById('newE').value;if(ev&&ev<=v.slice(11,16)){alert('"עד שעה" צריכה להיות אחרי השעה שנקבעה. לשעה מדויקת להשאיר ריק.');return}send(L,{kind:'change',t:v,e:ev,agreed:true},this)};
 }
 function send(L,b,btn){
   btn.disabled=true;var old=btn.textContent;btn.textContent='שומר...';
