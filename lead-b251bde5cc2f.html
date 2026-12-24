@@ -65,6 +65,8 @@ function b64d(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='='
 function pad(n){return(n<10?'0':'')+n}
 function parseLocal(s){var m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]):null}
 function toLocalInput(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+function cashOf(L){var n=String(L&&L.note||'');return /לא\s*כולל\s*קאש/.test(n)?'לא כולל קאש קלוד':/קאש\s*קלוד|קלוד\s*קאש/.test(n)?'כולל קאש קלוד':''}
+function cashTag(L){var c=cashOf(L);return c?' <span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;'+(c[0]==='ל'?'background:#eee;color:#555':'background:#e6f4ea;color:#11643a')+'">'+c+'</span>':''}
 function heT(L,d){return heTime(d)+(d&&L&&L.e?'–'+L.e:'')}
 function endD(L,d){if(L&&L.e){var m=/^(\d\d):(\d\d)$/.exec(L.e);if(m){var e=new Date(d);e.setHours(+m[1],+m[2],0,0);if(e>d)return e}}return new Date(d.getTime()+30*60000)}
 function heTime(d){if(!d)return'—';return'יום '+DAYS[d.getDay()]+', '+d.getDate()+'/'+(d.getMonth()+1)+' בשעה '+pad(d.getHours())+':'+pad(d.getMinutes())}
@@ -118,7 +120,7 @@ function bindCal(L,d){var b=document.getElementById('bIcs');if(b)b.onclick=funct
 function show(id){document.getElementById(id).classList.remove('hide')}
 function hide(id){document.getElementById(id).classList.add('hide')}
 function leadCard(L){var req=parseLocal(L.t);
-  return '<div class="card"><div class="lbl">שם</div><div class="val">'+esc(L.n)+'</div>'+
+  return '<div class="card"><div class="lbl">שם</div><div class="val">'+esc(L.n)+cashTag(L)+'</div>'+
   '<div class="lbl">טלפון</div><div class="val"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div>'+
   '<div class="lbl">השעה שהתלמיד ביקש</div><div class="val time">'+(req?esc(heT(L,req)):'עדיין לא נקבעה')+'</div>'+
   (L.note?'<div class="lbl">הערה משיריאל</div><div class="val" style="font-weight:400">'+esc(L.note)+'</div>':'')+'</div>'}
@@ -186,7 +188,7 @@ function noyList(){
     var open=j.leads.filter(function(L){return L.status==='ממתין לנוי'||L.status==='ממתין לתיאום'}),done=j.leads.filter(function(L){return open.indexOf(L)<0});
     function row(L){var d=parseLocal(L.fin)||parseLocal(L.t),w=L.status==='ממתין לנוי',s=L.status==='ממתין לתיאום';
       var pill=s?'<span class="pill p-wait">צריך לתאם שעה</span>':w?'<span class="pill p-wait">מחכה לאישור שלך</span>':L.status==='השיחה בוצעה'?'<span class="pill p-ch">בוצעה ✔️</span>':'<span class="pill p-ok">נקבע, צריך לבצע</span>';
-      return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a>'+(d?' · '+esc(heT(L,d)):'')+'</div>'+
+      return '<div class="lead"><b>'+esc(L.n)+'</b>'+cashTag(L)+pill+'<div class="small"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a>'+(d?' · '+esc(heT(L,d)):'')+'</div>'+
         (L.note?'<div class="small" style="color:#7a4b00;font-weight:700">'+esc(L.note)+'</div>':'')+
         '<a class="btn '+(w||s?'primary':'ghost')+'" style="padding:9px" href="#id='+esc(L.id)+'" data-id="'+esc(L.id)+'">'+(s?'קביעת שעה':w?'אישור או שינוי שעה':'פרטים והוספה ליומן')+'</a></div>'}
     app.innerHTML='<h1>הלידים ושיחות ההיכרות שלי</h1>'+
@@ -212,10 +214,11 @@ function adminView(tab){
      '<div class="lbl">טלפון</div><input id="p" inputmode="tel">'+
      '<div class="lbl">השעה שהתלמיד ביקש</div><input type="datetime-local" id="t">'+
      '<div class="lbl">עד שעה (לא חובה, לטווח שעות כמו 14:00-16:00)</div><input type="time" id="e">'+
+     '<div class="lbl">קאש קלוד בסליקה</div><select id="cash"><option value="">לא ידוע</option><option>כולל קאש קלוד</option><option>לא כולל קאש קלוד</option></select>'+
      '<div class="lbl">הערה לנוי (לא חובה)</div><textarea id="note" rows="2"></textarea>'+
      '<button class="primary" id="bSend">💬 שמירה ושליחה לנוי בוואטסאפ</button><div class="small" id="out" style="margin-top:8px"></div></div>';
     document.getElementById('bSend').onclick=function(){
-      var btn=this,b={action:'create',k:K,n:val('n'),p:val('p'),t:val('t'),e:val('e'),note:val('note')};
+      var btn=this,b={action:'create',k:K,n:val('n'),p:val('p'),t:val('t'),e:val('e'),note:[val('cash'),val('note')].filter(Boolean).join(' · ')};
       if(!b.n||!b.p||!b.t){alert('צריך שם, טלפון ושעה');return}
       if(!ls('noyWa')){alert('קודם להכניס בהגדרות את הוואטסאפ של נוי');return}
       var w=window.open('about:blank','_blank');btn.disabled=true;btn.textContent='שומר...';
@@ -224,7 +227,7 @@ function adminView(tab){
         var text='נוי, ליד חדש לשיחת היכרות 🙌\n'+b.n+' | '+b.p+'\nביקש/ה: '+heTime(parseLocal(b.t))+'\n\nלאישור והוספה ליומן, או לשינוי שעה (רק אחרי שיחה עם התלמיד):\n'+j.link;
         var u=wa(ls('noyWa'),text);if(w)w.location=u;else location.href=u;
         document.getElementById('out').textContent='נשמר ונשלח. אם הוואטסאפ לא נפתח: '+j.link;
-        ['n','p','t','note'].forEach(function(i){document.getElementById(i).value=''});
+        ['n','p','t','e','cash','note'].forEach(function(i){document.getElementById(i).value=''});
       }).catch(function(){if(w)w.close();btn.disabled=false;btn.textContent='💬 שמירה ושליחה לנוי בוואטסאפ';alert('אין חיבור')});
     };
   } else if(tab==='set'){
@@ -249,7 +252,7 @@ function adminView(tab){
       var now=new Date(),wait=j.leads.filter(function(L){return L.status==='ממתין לנוי'||L.status==='ממתין לתיאום'}),rest=j.leads.filter(function(L){return wait.indexOf(L)<0});
       function row(L){var req=parseLocal(L.t),fin=parseLocal(L.fin),w=L.status==='ממתין לנוי'||L.status==='ממתין לתיאום',hrs=w&&req?Math.round((req-now)/360000)/10:0;
         var pill=w?'<span class="pill p-wait">'+(req?'ממתין':'ממתין לתיאום')+'</span>':L.status==='השיחה בוצעה'?'<span class="pill p-ch">השיחה בוצעה ✔️</span>':(L.status.indexOf('שונה')===0?'<span class="pill p-ch">שונתה שעה</span>':'<span class="pill p-ok">אושר</span>');
-        return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small">'+esc(L.p)+' · '+(req?'ביקש '+esc(fin&&L.fin!==L.t?heTime(req):heT(L,req)):'עוד לא נקבעה שעה')+'</div>'+(L.note?'<div class="small" style="color:#7a4b00">'+esc(L.note)+'</div>':'')+
+        return '<div class="lead"><b>'+esc(L.n)+'</b>'+cashTag(L)+pill+'<div class="small">'+esc(L.p)+' · '+(req?'ביקש '+esc(fin&&L.fin!==L.t?heTime(req):heT(L,req)):'עוד לא נקבעה שעה')+'</div>'+(L.note?'<div class="small" style="color:#7a4b00">'+esc(L.note)+'</div>':'')+
          (fin&&L.fin!==L.t?'<div class="small">נקבע: <b>'+esc(heT(L,fin))+'</b></div>':'')+
          (w?'<div class="small" style="color:#a12a2a">'+(!req?'ממתין שנוי תתאם שעה':hrs>0?'השיחה בעוד '+hrs+' שעות':'השעה עברה')+' · נשלח '+esc(L.created)+'</div>'+
            '<a class="btn ghost" style="padding:9px" target="_blank" rel="noopener" href="'+esc(wa(ls('noyWa'),'נוי, עוד לא ענית על הליד '+L.n+(req?' ('+heTime(req)+')':'')+'. אפשר לאשר או לשנות שעה כאן: '+location.href.split('#')[0]+'#id='+L.id))+'">💬 תזכורת לנוי בוואטסאפ</a>'
