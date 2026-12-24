@@ -29,17 +29,13 @@ label.chk input{width:24px;height:24px;margin:0;flex:none}
 .done{background:#e9f6ee;border-color:#bfe3cc}
 .step{font-size:13px;font-weight:700;color:var(--pinkd);letter-spacing:.3px;margin-bottom:6px}
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}
-</style>
-</head>
-<body>
-<main id="app"></main>
-<script>
+.warn{background:#fff4d6;border:1.5px solid #f0<script>
 (function(){
 "use strict";
+var API='https://script.google.com/macros/s/AKfycbwdahKPXbeXk-xuHMvabruK5DJi9QFpQqsRDh3D-rAuRKq9AaVV4ASHJNRd8ttxtUAf5g/exec';
 var app=document.getElementById('app');
 var DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function b64e(o){var s=unescape(encodeURIComponent(JSON.stringify(o)));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return JSON.parse(decodeURIComponent(escape(atob(t))))}
 function pad(n){return(n<10?'0':'')+n}
 function parseLocal(s){var m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]):null}
@@ -50,15 +46,18 @@ function intlPhone(p){var d=String(p||'').replace(/\D/g,'');if(d.indexOf('0')===
 function isIOS(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
 function isAndroid(){return /Android/i.test(navigator.userAgent)}
 function wa(num,text){return 'https://wa.me/'+(num?intlPhone(num):'')+'?text='+encodeURIComponent(text)}
+function sameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate()}
+function api(body){return fetch(API,{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json()})}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return''}}
 
 function evTitle(L){return 'שיחת היכרות - '+L.n}
-function evDetails(L){return 'טלפון: '+L.p+(L.note?'\nהערה: '+L.note:'')+'\n\nנשלח ע"י שיריאל'}
-function gcalLink(L,d){var e=new Date(d.getTime()+(L.d||30)*60000);
+function evDetails(L){return 'טלפון: '+L.p+(L.note?'\nהערה: '+L.note:'')}
+function gcalLink(L,d){var e=new Date(d.getTime()+30*60000);
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(evTitle(L))+'&dates='+utc(d)+'/'+utc(e)+'&details='+encodeURIComponent(evDetails(L))+'&ctz=Asia/Jerusalem'}
 function icsEsc(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
-function downloadIcs(L,d){var e=new Date(d.getTime()+(L.d||30)*60000);
+function downloadIcs(L,d){var e=new Date(d.getTime()+30*60000);
   var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//lead-link//HE','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
-  'UID:'+Date.now()+'-'+Math.random().toString(36).slice(2)+'@lead-link','DTSTAMP:'+utc(new Date()),'DTSTART:'+utc(d),'DTEND:'+utc(e),
+  'UID:'+(L.id||Date.now())+'-'+d.getTime()+'@lead-link','DTSTAMP:'+utc(new Date()),'DTSTART:'+utc(d),'DTEND:'+utc(e),
   'SUMMARY:'+icsEsc(evTitle(L)),'DESCRIPTION:'+icsEsc(evDetails(L)),
   'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('בעוד 15 דקות: '+evTitle(L)),'TRIGGER:-PT15M','END:VALARM',
   'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('עכשיו: '+evTitle(L)),'TRIGGER:PT0M','END:VALARM',
@@ -66,89 +65,159 @@ function downloadIcs(L,d){var e=new Date(d.getTime()+(L.d||30)*60000);
   var blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});var url=URL.createObjectURL(blob);
   var a=document.createElement('a');a.href=url;a.download='shichat-hekerut.ics';document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(url);a.remove()},4000)}
-function alarmLink(L,d){
-  var a=new Date(d.getTime()-10*60000);
-  if(isIOS())return 'shortcuts://run-shortcut?name='+encodeURIComponent('שעון לשיחה')+'&input=text&text='+encodeURIComponent(pad(a.getHours())+':'+pad(a.getMinutes()));
-  if(isAndroid())return 'intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR='+a.getHours()+';i.android.intent.extra.alarm.MINUTES='+a.getMinutes()+';S.android.intent.extra.alarm.MESSAGE='+encodeURIComponent(evTitle(L))+';B.android.intent.extra.alarm.SKIP_UI=false;end';
+function alarmLink(L,d){var a=new Date(d.getTime()-10*60000),hm=pad(a.getHours())+':'+pad(a.getMinutes());
+  if(isIOS())return 'shortcuts://run-shortcut?name='+encodeURIComponent('שעון לשיחה')+'&input=text&text='+encodeURIComponent(hm);
+  if(isAndroid())return 'intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR='+a.getHours()+';i.android.intent.extra.alarm.MINUTES='+a.getMinutes()+';S.android.intent.extra.alarm.MESSAGE='+encodeURIComponent(evTitle(L))+';end';
   return ''}
+var SHORTCUT_HELP='<details><summary>הגדרה חד-פעמית של השעון באייפון (2 דקות)</summary><ol>'+
+ '<li>פותחים את האפליקציה <b>קיצורים</b> (Shortcuts) ולוחצים <b>+</b>.</li>'+
+ '<li>קוראים לקיצור בדיוק: <b>שעון לשיחה</b>.</li>'+
+ '<li>מוסיפים פעולה <b>"קבל תאריכים מהקלט"</b> (Get Dates from Input) על <b>קלט הקיצור</b>.</li>'+
+ '<li>מוסיפים פעולה <b>"צור צלצול"</b> (Create Alarm) מאפליקציית השעון, בוחרים בשעה את <b>תאריכים</b>, ובתווית כותבים "שיחת היכרות".</li>'+
+ '<li>שומרים. מעכשיו הכפתור "שעון מעורר" יפתח את הקיצור ויכוון צלצול 10 דקות לפני השיחה.</li></ol></details>';
 
-/* ---------- Noy's view ---------- */
+function calBlock(L,d){
+  var al=alarmLink(L,d),today=sameDay(d,new Date());
+  return '<div class="card"><div class="step">הוספה ליומן שלך</div>'+
+   '<button class="primary" id="bIcs">📲 הוספה ליומן של הטלפון (עם התראה)</button>'+
+   '<a class="btn ghost" target="_blank" rel="noopener" href="'+esc(gcalLink(L,d))+'">📅 הוספה ליומן גוגל</a>'+
+   '<div class="small" style="margin-top:8px">ביומן הטלפון נכנסות שתי התראות: 15 דקות לפני ובזמן השיחה.</div></div>'+
+   '<div class="card"><div class="step">שעון מעורר (10 דקות לפני)</div>'+
+   (al?'<a class="btn ghost" href="'+esc(al)+'">⏰ כיוון שעון מעורר</a>':'')+
+   (today?'':'<div class="small" style="margin-top:8px">⚠️ השיחה לא היום. שעון מעורר מתכוון לפי שעה בלבד, אז כדאי ללחוץ עליו ביום השיחה עצמו (או להסתמך על ההתראה מהיומן).</div>')+
+   (isIOS()?SHORTCUT_HELP:'<div class="small" style="margin-top:8px">'+(isAndroid()?'נפתח השעון עם השעה מוכנה, צריך רק לאשר.':'שעון מעורר זמין רק מהטלפון.')+'</div>')+'</div>';
+}
+function bindCal(L,d){var b=document.getElementById('bIcs');if(b)b.onclick=function(){downloadIcs(L,d)}}
+function show(id){document.getElementById(id).classList.remove('hide')}
+function hide(id){document.getElementById(id).classList.add('hide')}
+function leadCard(L){var req=parseLocal(L.t);
+  return '<div class="card"><div class="lbl">שם</div><div class="val">'+esc(L.n)+'</div>'+
+  '<div class="lbl">טלפון</div><div class="val"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div>'+
+  '<div class="lbl">השעה שהתלמיד ביקש</div><div class="val time">'+esc(heTime(req))+'</div>'+
+  (L.note?'<div class="lbl">הערה משיריאל</div><div class="val" style="font-weight:400">'+esc(L.note)+'</div>':'')+'</div>'}
+
+/* ---------- Noy ---------- */
+function noyLoad(id){
+  app.innerHTML='<h1>ליד חדש לשיחת היכרות</h1><div class="card">טוען...</div>';
+  api({action:'get',id:id}).then(function(j){
+    if(!j.ok){app.innerHTML='<div class="card">'+esc(j.msg||'הליד לא נמצא')+'. בקשי משיריאל לשלוח שוב.</div>';return}
+    var L=j.lead;
+    if(L.status&&L.status!=='ממתין לנוי')return noyAnswered(L);
+    noyView(L);
+  }).catch(function(){app.innerHTML='<div class="card">אין חיבור כרגע. נסי שוב בעוד רגע.</div>'});
+}
 function noyView(L){
   var req=parseLocal(L.t);
-  app.innerHTML=
-  '<h1>ליד חדש לשיחת היכרות</h1>'+
-  '<div class="card"><div class="lbl">שם</div><div class="val">'+esc(L.n)+'</div>'+
-  '<div class="lbl">טלפון</div><div class="val"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div>'+
-  '<div class="lbl">השעה שהליד ביקש</div><div class="val time">'+esc(heTime(req))+'</div>'+
-  (L.note?'<div class="lbl">הערה משיריאל</div><div class="val" style="font-weight:400">'+esc(L.note)+'</div>':'')+'</div>'+
-  '<div id="choose" class="card"><button class="primary" id="bOk">✅ הוספה ליומן ואישור</button>'+
-  '<button class="ghost" id="bChange">🕒 אני צריכה לשנות שעה</button></div>'+
+  app.innerHTML='<h1>ליד חדש לשיחת היכרות</h1>'+leadCard(L)+
+  '<div id="choose" class="card"><button class="primary" id="bOk">✅ אישור השעה והוספה ליומן</button>'+
+  '<button class="ghost" id="bChange">🕒 אני צריכה לשנות שעה</button>'+
+  '<div class="warn">חשוב: שינוי שעה רק אחרי שיחה טלפונית עם התלמיד ושהוא הסכים לשעה החדשה. לא משנים שעה על דעת עצמנו.</div></div>'+
   '<div id="changeBox" class="card hide"><div class="step">שינוי שעה</div>'+
+  '<div class="warn">קודם מתקשרים לתלמיד וקובעים איתו שעה חדשה. רק אחרי שהוא הסכים, ממלאים כאן.</div>'+
   '<div class="lbl">השעה החדשה שקבעת עם התלמיד</div><input type="datetime-local" id="newT" value="'+(req?toLocalInput(req):'')+'">'+
-  '<label class="chk"><input type="checkbox" id="agreed"> דיברתי עם התלמיד והוא אישר את השעה החדשה</label>'+
+  '<label class="chk"><input type="checkbox" id="agreed"> דיברתי עם התלמיד בטלפון והוא אישר את השעה החדשה</label>'+
   '<button class="primary" id="bSaveChange">שמירת השעה החדשה</button><button class="ghost" id="bBack">חזרה</button></div>'+
-  '<div id="after" class="hide"></div>';
-  document.getElementById('bOk').onclick=function(){after(L,req,false)};
+  '<div id="msg" class="small"></div>';
+  document.getElementById('bOk').onclick=function(){send(L,{kind:'ok'},this)};
   document.getElementById('bChange').onclick=function(){show('changeBox');hide('choose')};
   document.getElementById('bBack').onclick=function(){hide('changeBox');show('choose')};
   document.getElementById('bSaveChange').onclick=function(){
-    var d=parseLocal(document.getElementById('newT').value);
+    var v=document.getElementById('newT').value,d=parseLocal(v);
     if(!d){alert('צריך לבחור תאריך ושעה');return}
-    if(!document.getElementById('agreed').checked){alert('צריך לסמן שהתלמיד אישר את השעה החדשה');return}
-    hide('changeBox');after(L,d,true)};
+    if(!document.getElementById('agreed').checked){alert('אפשר לשנות שעה רק אחרי שיחה טלפונית עם התלמיד. סמני שדיברת איתו והוא הסכים.');return}
+    send(L,{kind:'change',t:v,agreed:true},this)};
 }
-function show(id){document.getElementById(id).classList.remove('hide')}
-function hide(id){document.getElementById(id).classList.add('hide')}
-
-function after(L,d,changed){
-  hide('choose');
-  var msg=changed
-    ?'🕒 נוי: שיחת ההיכרות עם '+L.n+' ('+L.p+') הועברה ל'+heTime(d)+'. תיאמתי עם התלמיד.'
-    :'✅ נוי: מאשרת שיחת היכרות עם '+L.n+' ('+L.p+') ב'+heTime(d)+'. הוספתי ליומן.';
-  var al=alarmLink(L,d);
-  var box=document.getElementById('after');
-  box.innerHTML=
-   '<div class="card done"><div class="step">'+(changed?'השעה החדשה':'השעה שאושרה')+'</div><div class="val time" style="margin:0">'+esc(heTime(d))+'</div></div>'+
-   '<div class="card"><div class="step">1. הוספה ליומן</div>'+
-   '<a class="btn primary" target="_blank" rel="noopener" href="'+esc(gcalLink(L,d))+'">📅 הוספה ליומן גוגל</a>'+
-   '<button class="ghost" id="bIcs">📲 הוספה ליומן של הטלפון (עם התראה)</button>'+
-   '<div class="small" style="margin-top:8px">ביומן הטלפון נכנסות שתי התראות: 15 דקות לפני ובזמן השיחה.</div></div>'+
-   '<div class="card"><div class="step">2. שעון מעורר (10 דקות לפני)</div>'+
-   (al?'<a class="btn ghost" href="'+esc(al)+'">⏰ הגדרת שעון מעורר</a>':'')+
-   '<div class="small" style="margin-top:8px">'+(isIOS()
-     ?'באייפון זה עובד אחרי הגדרה חד-פעמית של קיצור הדרך "שעון לשיחה" (הוראות אצל שיריאל).'
-     :isAndroid()?'באנדרואיד נפתח השעון עם השעה מוכנה, צריך רק לאשר. אם לא נפתח כלום, ההתראה מהיומן תצלצל.'
-     :'שעון מעורר זמין רק מהטלפון.')+'</div></div>'+
-   '<div class="card"><div class="step">3. עדכון לשיריאל</div>'+
-   '<a class="btn ok" target="_blank" rel="noopener" href="'+esc(wa(L.w,msg))+'">💬 שליחת עדכון לשיריאל בוואטסאפ</a></div>'+
-   '<button class="ghost" id="bRestart">התחלה מחדש</button>';
-  show('after');
-  document.getElementById('bIcs').onclick=function(){downloadIcs(L,d)};
-  document.getElementById('bRestart').onclick=function(){noyView(L)};
-  window.scrollTo(0,0);
+function send(L,b,btn){
+  btn.disabled=true;var old=btn.textContent;btn.textContent='שומר...';
+  b.action='answer';b.id=L.id;
+  api(b).then(function(j){
+    if(!j.ok){btn.disabled=false;btn.textContent=old;alert(j.msg||'לא נשמר, נסי שוב');return}
+    noyAnswered(j.lead,true);
+  }).catch(function(){btn.disabled=false;btn.textContent=old;alert('אין חיבור, נסי שוב')});
+}
+function noyAnswered(L,fresh){
+  var d=parseLocal(L.fin)||parseLocal(L.t),changed=L.status.indexOf('שונה')===0;
+  app.innerHTML='<h1>'+(fresh?'נשמר, תודה!':'הליד כבר טופל')+'</h1>'+
+   '<div class="card done"><div class="step">'+(changed?'השעה החדשה (תואמה עם התלמיד)':'השעה שאושרה')+'</div>'+
+   '<div class="val">'+esc(L.n)+' · <a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div><div class="val time" style="margin:0">'+esc(heTime(d))+'</div>'+
+   '<div class="small" style="margin-top:6px">שיריאל רואה את העדכון אצלה אוטומטית.</div></div>'+calBlock(L,d);
+  bindCal(L,d);window.scrollTo(0,0);
 }
 
-/* ---------- Shiriel's link maker ---------- */
-function makerView(){
-  var saved={};try{saved=JSON.parse(localStorage.getItem('leadMaker')||'{}')}catch(e){}
-  app.innerHTML='<h1>שליחת ליד חדש לנוי</h1><div class="card">'+
-  '<div class="lbl">שם הליד</div><input id="n">'+
-  '<div class="lbl">טלפון</div><input id="p" inputmode="tel">'+
-  '<div class="lbl">השעה שהליד ביקש</div><input type="datetime-local" id="t">'+
-  '<div class="lbl">הערה (לא חובה)</div><textarea id="note" rows="2"></textarea>'+
-  '<hr><div class="lbl">הוואטסאפ של נוי (נשמר בטלפון הזה בלבד)</div><input id="noy" inputmode="tel" value="'+esc(saved.noy||'')+'">'+
-  '<div class="lbl">הוואטסאפ שלך, לשם נוי תשלח עדכון (נשמר בטלפון הזה בלבד)</div><input id="me" inputmode="tel" value="'+esc(saved.me||'')+'">'+
-  '<button class="primary" id="bSend">💬 שליחה לנוי בוואטסאפ</button><button class="ghost" id="bCopy">העתקת הקישור</button>'+
-  '<div class="small" id="out" style="margin-top:10px;word-break:break-all"></div></div>';
-  function build(){
-    var L={n:val('n'),p:val('p'),t:val('t'),note:val('note'),w:val('me')};
-    if(!L.n||!L.p||!L.t){alert('צריך שם, טלפון ושעה');return null}
-    try{localStorage.setItem('leadMaker',JSON.stringify({noy:val('noy'),me:val('me')}))}catch(e){}
-    if(!L.note)delete L.note;if(!L.w)delete L.w;
-    var url=location.href.split('#')[0]+'#l='+b64e(L);
-    document.getElementById('out').textContent=url;
-    return{L:L,url:url}}
-  document.getElementById('bSend').onclick=function(){var b=build();if(!b)return;
+/* ---------- Shiriel ---------- */
+function adminView(tab){
+  var K=ls('leadKey');tab=tab||'list';
+  app.innerHTML='<h1>לידים לנוי</h1><div class="tabs">'+
+   '<button class="'+(tab==='list'?'primary':'ghost')+'" data-t="list">ממתינים ומעקב</button>'+
+   '<button class="'+(tab==='new'?'primary':'ghost')+'" data-t="new">+ ליד חדש</button>'+
+   '<button class="'+(tab==='set'?'primary':'ghost')+'" data-t="set">הגדרות</button></div><div id="body"></div>';
+  [].forEach.call(app.querySelectorAll('.tabs button'),function(b){b.onclick=function(){adminView(b.getAttribute('data-t'))}});
+  var body=document.getElementById('body');
+  if(tab==='new'){
+    body.innerHTML='<div class="card"><div class="lbl">שם התלמיד</div><input id="n">'+
+     '<div class="lbl">טלפון</div><input id="p" inputmode="tel">'+
+     '<div class="lbl">השעה שהתלמיד ביקש</div><input type="datetime-local" id="t">'+
+     '<div class="lbl">הערה לנוי (לא חובה)</div><textarea id="note" rows="2"></textarea>'+
+     '<button class="primary" id="bSend">💬 שמירה ושליחה לנוי בוואטסאפ</button><div class="small" id="out" style="margin-top:8px"></div></div>';
+    document.getElementById('bSend').onclick=function(){
+      var btn=this,b={action:'create',k:K,n:val('n'),p:val('p'),t:val('t'),note:val('note')};
+      if(!b.n||!b.p||!b.t){alert('צריך שם, טלפון ושעה');return}
+      if(!ls('noyWa')){alert('קודם להכניס בהגדרות את הוואטסאפ של נוי');return}
+      var w=window.open('about:blank','_blank');btn.disabled=true;btn.textContent='שומר...';
+      api(b).then(function(j){btn.disabled=false;btn.textContent='💬 שמירה ושליחה לנוי בוואטסאפ';
+        if(!j.ok){if(w)w.close();alert(j.msg||'לא נשמר');return}
+        var text='נוי, ליד חדש לשיחת היכרות 🙌\n'+b.n+' | '+b.p+'\nביקש/ה: '+heTime(parseLocal(b.t))+'\n\nלאישור והוספה ליומן, או לשינוי שעה (רק אחרי שיחה עם התלמיד):\n'+j.link;
+        var u=wa(ls('noyWa'),text);if(w)w.location=u;else location.href=u;
+        document.getElementById('out').textContent='נשמר ונשלח. אם הוואטסאפ לא נפתח: '+j.link;
+        ['n','p','t','note'].forEach(function(i){document.getElementById(i).value=''});
+      }).catch(function(){if(w)w.close();btn.disabled=false;btn.textContent='💬 שמירה ושליחה לנוי בוואטסאפ';alert('אין חיבור')});
+    };
+  } else if(tab==='set'){
+    body.innerHTML='<div class="card"><div class="lbl">הוואטסאפ של נוי (נשמר בטלפון הזה)</div><input id="noyWa" inputmode="tel" value="'+esc(ls('noyWa'))+'">'+
+     '<div class="lbl">המייל של נוי, לתזכורות כשהיא לא עונה</div><input id="noyEmail" inputmode="email" placeholder="טוען...">'+
+     '<hr><div class="step">תזכורות בוואטסאפ</div><div class="small" style="margin-bottom:8px">כל אחת שולחת פעם אחת מהוואטסאפ שלה את ההודעה <b>I allow callmebot to send me messages</b> למספר של CallMeBot (מופיע באתר callmebot.com), ומקבלת בחזרה מפתח. מכניסים כאן את המספר והמפתח.</div>'+
+     '<div class="lbl">נוי: מספר וואטסאפ</div><input id="noyWaPhone" inputmode="tel"><div class="lbl">נוי: מפתח CallMeBot</div><input id="noyWaKey" placeholder="">'+
+     '<div class="lbl">את: מספר וואטסאפ</div><input id="meWaPhone" inputmode="tel"><div class="lbl">את: מפתח CallMeBot</div><input id="meWaKey" placeholder="">'+
+     '<button class="primary" id="bSave">שמירה</button><div class="small" id="sm"></div></div>'+
+     '<div class="card small">תזכורות כשאין תשובה נשלחות במייל ובוואטסאפ (אם הוגדר) לך ולנוי: שעה אחרי השליחה, שעתיים לפני השיחה, ובשעת השיחה. כל ליד גם נכנס ליומן הגוגל שלך: "⏳ ממתין" עם התראה שעתיים לפני, ומתעדכן ל"✅" או לשעה החדשה כשנוי עונה.</div>';
+    api({action:'settings',k:K}).then(function(j){var e=document.getElementById('noyEmail');e.placeholder='';if(!j.ok)return;e.value=j.noyEmail||'';
+      document.getElementById('noyWaPhone').value=j.noyWaPhone||'';document.getElementById('meWaPhone').value=j.meWaPhone||'';
+      if(j.noyWaKeySet)document.getElementById('noyWaKey').placeholder='שמור ✓';if(j.meWaKeySet)document.getElementById('meWaKey').placeholder='שמור ✓'});
+    document.getElementById('bSave').onclick=function(){ls('noyWa',val('noyWa'));
+      var sb={action:'settings',k:K,noyEmail:val('noyEmail'),noyWaPhone:val('noyWaPhone'),meWaPhone:val('meWaPhone')};
+      if(val('noyWaKey'))sb.noyWaKey=val('noyWaKey');if(val('meWaKey'))sb.meWaKey=val('meWaKey');
+      api(sb).then(function(j){document.getElementById('sm').textContent=j.ok?'נשמר ✓':(j.msg||'שגיאה')})};
+  } else {
+    body.innerHTML='<div class="card">טוען...</div>';
+    api({action:'list',k:K}).then(function(j){
+      if(!j.ok){body.innerHTML='<div class="card">'+esc(j.msg||'שגיאה')+'</div>';return}
+      var now=new Date(),wait=j.leads.filter(function(L){return L.status==='ממתין לנוי'}),rest=j.leads.filter(function(L){return L.status!=='ממתין לנוי'});
+      function row(L){var req=parseLocal(L.t),fin=parseLocal(L.fin),w=L.status==='ממתין לנוי',hrs=w?Math.round((req-now)/360000)/10:0;
+        var pill=w?'<span class="pill p-wait">ממתין</span>':(L.status.indexOf('שונה')===0?'<span class="pill p-ch">שונתה שעה</span>':'<span class="pill p-ok">אושר</span>');
+        return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small">'+esc(L.p)+' · ביקש '+esc(heTime(req))+'</div>'+
+         (fin&&L.fin!==L.t?'<div class="small">נקבע: <b>'+esc(heTime(fin))+'</b></div>':'')+
+         (w?'<div class="small" style="color:#a12a2a">'+(hrs>0?'השיחה בעוד '+hrs+' שעות':'השעה עברה')+' · נשלח '+esc(L.created)+'</div>'+
+           '<a class="btn ghost" style="padding:9px" target="_blank" rel="noopener" href="'+esc(wa(ls('noyWa'),'נוי, עוד לא ענית על הליד '+L.n+' ('+heTime(req)+'). אפשר לאשר או לשנות שעה כאן: '+location.href.split('#')[0]+'#id='+L.id))+'">💬 תזכורת לנוי בוואטסאפ</a>'
+           :'<div class="small">נוי ענתה '+esc(L.answered)+(L.intro?' · שיחות היכרות: '+esc(L.intro):'')+'</div>')+'</div>'}
+      body.innerHTML='<div class="card"><div class="step">ממתינים לתשובה של נוי ('+wait.length+')</div>'+(wait.length?wait.map(row).join(''):'<div class="small">אין, הכול טופל ✓</div>')+'</div>'+
+        '<div class="card"><div class="step">טופלו (3 שבועות אחרונים)</div>'+(rest.length?rest.map(row).join(''):'<div class="small">עדיין אין</div>')+'</div>'+
+        '<button class="ghost" id="bRef">רענון</button>';
+      document.getElementById('bRef').onclick=function(){adminView('list')};
+    }).catch(function(){body.innerHTML='<div class="card">אין חיבור כרגע</div>'});
+  }
+}
+function val(id){return document.getElementById(id).value.trim()}
+
+/* ---------- route ---------- */
+var h=location.hash,m;
+if((m=/[#&]k=([0-9a-f]{16,64})/.exec(h))){ls('leadKey',m[1]);history.replaceState(null,'',location.pathname);adminView('list')}
+else if((m=/[#&]id=([0-9a-f]{8,40})/.exec(h)))noyLoad(m[1]);
+else if((m=/[#&]l=([^&]+)/.exec(h))){try{var L=b64d(m[1]);noyView(L);document.getElementById('bOk').onclick=function(){noyAnswered({n:L.n,p:L.p,t:L.t,status:'אושר'},true)};
+  document.getElementById('bSaveChange').onclick=function(){var v=document.getElementById('newT').value;if(!parseLocal(v)){alert('צריך לבחור תאריך ושעה');return}if(!document.getElementById('agreed').checked){alert('אפשר לשנות שעה רק אחרי שיחה טלפונית עם התלמיד.');return}noyAnswered({n:L.n,p:L.p,t:L.t,fin:v,status:'שונה'},true)}}catch(e){app.innerHTML='<div class="card">הקישור לא תקין</div>'}}
+else if(ls('leadKey'))adminView('list');
+else app.innerHTML='<div class="card">דף פרטי. פותחים אותו מהקישור שנשלח אלייך.</div>';
+})();
+</script>b)return;
     var text='נוי, ליד חדש לשיחת היכרות 🙌\n'+b.L.n+' | '+b.L.p+'\nביקש/ה: '+heTime(parseLocal(b.L.t))+'\n\nלאישור והוספה ליומן, או לשינוי שעה:\n'+b.url;
     window.open(wa(val('noy'),text),'_blank')};
   document.getElementById('bCopy').onclick=function(){var b=build();if(!b)return;
