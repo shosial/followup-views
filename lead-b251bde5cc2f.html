@@ -29,7 +29,18 @@ label.chk input{width:24px;height:24px;margin:0;flex:none}
 .done{background:#e9f6ee;border-color:#bfe3cc}
 .step{font-size:13px;font-weight:700;color:var(--pinkd);letter-spacing:.3px;margin-bottom:6px}
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}
-.warn{background:#fff4d6;border:1.5px solid #f0<script>
+.warn{background:#fff4d6;border:1.5px solid #f0c24b;border-radius:12px;padding:12px;font-weight:600;line-height:1.5;margin:10px 0}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{margin:0;padding:10px}
+.lead{border-bottom:1px solid var(--line);padding:10px 0}.lead:last-child{border:0}
+.pill{display:inline-block;font-size:13px;font-weight:700;border-radius:20px;padding:2px 10px;margin-inline-start:6px}
+.p-wait{background:#fde2e2;color:#a12a2a}.p-ok{background:#e1f4e8;color:#1f6b3d}.p-ch{background:#e6ecfb;color:#2f4b9a}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--pinkd)}
+ol{padding-inline-start:20px;line-height:1.7}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
 (function(){
 "use strict";
 var API='https://script.google.com/macros/s/AKfycbwdahKPXbeXk-xuHMvabruK5DJi9QFpQqsRDh3D-rAuRKq9AaVV4ASHJNRd8ttxtUAf5g/exec';
@@ -216,18 +227,6 @@ else if((m=/[#&]l=([^&]+)/.exec(h))){try{var L=b64d(m[1]);noyView(L);document.ge
   document.getElementById('bSaveChange').onclick=function(){var v=document.getElementById('newT').value;if(!parseLocal(v)){alert('צריך לבחור תאריך ושעה');return}if(!document.getElementById('agreed').checked){alert('אפשר לשנות שעה רק אחרי שיחה טלפונית עם התלמיד.');return}noyAnswered({n:L.n,p:L.p,t:L.t,fin:v,status:'שונה'},true)}}catch(e){app.innerHTML='<div class="card">הקישור לא תקין</div>'}}
 else if(ls('leadKey'))adminView('list');
 else app.innerHTML='<div class="card">דף פרטי. פותחים אותו מהקישור שנשלח אלייך.</div>';
-})();
-</script>b)return;
-    var text='נוי, ליד חדש לשיחת היכרות 🙌\n'+b.L.n+' | '+b.L.p+'\nביקש/ה: '+heTime(parseLocal(b.L.t))+'\n\nלאישור והוספה ליומן, או לשינוי שעה:\n'+b.url;
-    window.open(wa(val('noy'),text),'_blank')};
-  document.getElementById('bCopy').onclick=function(){var b=build();if(!b)return;
-    if(navigator.clipboard)navigator.clipboard.writeText(b.url).then(function(){alert('הקישור הועתק')})};
-}
-function val(id){return document.getElementById(id).value.trim()}
-
-var m=/[#&]l=([^&]+)/.exec(location.hash);
-if(m){try{noyView(b64d(m[1]))}catch(e){app.innerHTML='<div class="card">הקישור לא תקין. בקשי משיריאל לשלוח שוב.</div>'}}
-else makerView();
 })();
 </script>
 </body>
