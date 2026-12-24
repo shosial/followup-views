@@ -186,17 +186,17 @@ function adminView(tab){
   } else if(tab==='set'){
     body.innerHTML='<div class="card"><div class="lbl">הוואטסאפ של נוי (נשמר בטלפון הזה)</div><input id="noyWa" inputmode="tel" value="'+esc(ls('noyWa'))+'">'+
      '<div class="lbl">המייל של נוי, לתזכורות כשהיא לא עונה</div><input id="noyEmail" inputmode="email" placeholder="טוען...">'+
-     '<hr><div class="step">תזכורות בוואטסאפ</div><div class="small" style="margin-bottom:8px">כל אחת שולחת פעם אחת מהוואטסאפ שלה את ההודעה <b>I allow callmebot to send me messages</b> למספר של CallMeBot (מופיע באתר callmebot.com), ומקבלת בחזרה מפתח. מכניסים כאן את המספר והמפתח.</div>'+
-     '<div class="lbl">נוי: מספר וואטסאפ</div><input id="noyWaPhone" inputmode="tel"><div class="lbl">נוי: מפתח CallMeBot</div><input id="noyWaKey" placeholder="">'+
-     '<div class="lbl">את: מספר וואטסאפ</div><input id="meWaPhone" inputmode="tel"><div class="lbl">את: מפתח CallMeBot</div><input id="meWaKey" placeholder="">'+
+     '<hr><div class="step">שליחה אוטומטית לנוי בוואטסאפ (Green-API)</div><div class="small" style="margin-bottom:8px">כשליד מחכה, נשלחת לנוי הודעה מהוואטסאפ שלך לבד. מעתיקים מהחשבון ב-Green-API את שלושת הפרטים.</div>'+
+     '<div class="lbl">הוואטסאפ של נוי לתזכורות</div><input id="noyWaPhone" inputmode="tel">'+
+     '<div class="lbl">apiUrl</div><input id="gaUrl" dir="ltr" placeholder="https://xxxx.api.greenapi.com"><div class="lbl">idInstance</div><input id="gaId" dir="ltr" inputmode="numeric"><div class="lbl">apiTokenInstance</div><input id="gaToken" dir="ltr">'+
      '<button class="primary" id="bSave">שמירה</button><div class="small" id="sm"></div></div>'+
-     '<div class="card small">תזכורות כשאין תשובה נשלחות במייל ובוואטסאפ (אם הוגדר) לך ולנוי: שעה אחרי השליחה, שעתיים לפני השיחה, ובשעת השיחה. כל ליד גם נכנס ליומן הגוגל שלך: "⏳ ממתין" עם התראה שעתיים לפני, ומתעדכן ל"✅" או לשעה החדשה כשנוי עונה.</div>';
+     '<div class="card small">תזכורות כשאין תשובה: לנוי במייל ובוואטסאפ אוטומטי (אחרי הגדרת Green-API), ולך במייל עם קישור לתזכורת מוכנה: שעה אחרי השליחה, שעתיים לפני השיחה, ובשעת השיחה. כל ליד גם נכנס ליומן הגוגל שלך: "⏳ ממתין" עם התראה שעתיים לפני, ומתעדכן ל"✅" או לשעה החדשה כשנוי עונה.</div>';
     api({action:'settings',k:K}).then(function(j){var e=document.getElementById('noyEmail');e.placeholder='';if(!j.ok)return;e.value=j.noyEmail||'';
-      document.getElementById('noyWaPhone').value=j.noyWaPhone||'';document.getElementById('meWaPhone').value=j.meWaPhone||'';
-      if(j.noyWaKeySet)document.getElementById('noyWaKey').placeholder='שמור ✓';if(j.meWaKeySet)document.getElementById('meWaKey').placeholder='שמור ✓'});
+      document.getElementById('noyWaPhone').value=j.noyWaPhone||'';document.getElementById('gaUrl').value=j.gaUrl||'';document.getElementById('gaId').value=j.gaId||'';
+      if(j.gaTokenSet)document.getElementById('gaToken').placeholder='שמור ✓'});
     document.getElementById('bSave').onclick=function(){ls('noyWa',val('noyWa'));
-      var sb={action:'settings',k:K,noyEmail:val('noyEmail'),noyWaPhone:val('noyWaPhone'),meWaPhone:val('meWaPhone')};
-      if(val('noyWaKey'))sb.noyWaKey=val('noyWaKey');if(val('meWaKey'))sb.meWaKey=val('meWaKey');
+      var sb={action:'settings',k:K,noyEmail:val('noyEmail'),noyWaPhone:val('noyWaPhone'),gaUrl:val('gaUrl'),gaId:val('gaId')};
+      if(val('gaToken'))sb.gaToken=val('gaToken');
       api(sb).then(function(j){document.getElementById('sm').textContent=j.ok?'נשמר ✓':(j.msg||'שגיאה')})};
   } else {
     body.innerHTML='<div class="card">טוען...</div>';
