@@ -104,7 +104,7 @@ function hide(id){document.getElementById(id).classList.add('hide')}
 function leadCard(L){var req=parseLocal(L.t);
   return '<div class="card"><div class="lbl">שם</div><div class="val">'+esc(L.n)+'</div>'+
   '<div class="lbl">טלפון</div><div class="val"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div>'+
-  '<div class="lbl">השעה שהתלמיד ביקש</div><div class="val time">'+esc(heTime(req))+'</div>'+
+  '<div class="lbl">השעה שהתלמיד ביקש</div><div class="val time">'+(req?esc(heTime(req)):'עדיין לא נקבעה')+'</div>'+
   (L.note?'<div class="lbl">הערה משיריאל</div><div class="val" style="font-weight:400">'+esc(L.note)+'</div>':'')+'</div>'}
 
 /* ---------- Noy ---------- */
@@ -113,7 +113,7 @@ function noyLoad(id){
   api({action:'get',id:id}).then(function(j){
     if(!j.ok){app.innerHTML='<div class="card">'+esc(j.msg||'הליד לא נמצא')+'. בקשי משיריאל לשלוח שוב.</div>';return}
     var L=j.lead;
-    if(L.status&&L.status!=='ממתין לנוי')return noyAnswered(L);
+    if(L.status&&L.status!=='ממתין לנוי'&&L.status!=='ממתין לתיאום')return noyAnswered(L);
     noyView(L);
   }).catch(function(){app.innerHTML='<div class="card">אין חיבור כרגע. נסי שוב בעוד רגע.</div>'});
 }
@@ -129,6 +129,8 @@ function noyView(L){
   '<label class="chk"><input type="checkbox" id="agreed"> דיברתי עם התלמיד בטלפון והוא אישר את השעה החדשה</label>'+
   '<button class="primary" id="bSaveChange">שמירת השעה החדשה</button><button class="ghost" id="bBack">חזרה</button></div>'+
   '<div id="msg" class="small"></div>';
+  if(!req){var bo=document.getElementById('bOk');bo.style.display='none';var bc=document.getElementById('bChange');bc.textContent='📞 קביעת שעה (אחרי שיחה עם התלמיד)';bc.className='primary';}
+  if(ls('noyKey')){var bl=document.createElement('button');bl.className='ghost';bl.textContent='📋 כל הלידים שלי';bl.onclick=function(){location.hash='noy='+ls('noyKey');location.reload()};app.appendChild(bl)}
   document.getElementById('bOk').onclick=function(){send(L,{kind:'ok'},this)};
   document.getElementById('bChange').onclick=function(){show('changeBox');hide('choose')};
   document.getElementById('bBack').onclick=function(){hide('changeBox');show('choose')};
@@ -147,13 +149,37 @@ function send(L,b,btn){
   }).catch(function(){btn.disabled=false;btn.textContent=old;alert('אין חיבור, נסי שוב')});
 }
 function noyAnswered(L,fresh){
-  var d=parseLocal(L.fin)||parseLocal(L.t),changed=L.status.indexOf('שונה')===0;
+  var d=parseLocal(L.fin)||parseLocal(L.t),changed=L.status.indexOf('שונה')===0,isDone=L.status==='השיחה בוצעה';
   app.innerHTML='<h1>'+(fresh?'נשמר, תודה!':'הליד כבר טופל')+'</h1>'+
    '<div class="card done"><div class="step">'+(changed?'השעה החדשה (תואמה עם התלמיד)':'השעה שאושרה')+'</div>'+
    '<div class="val">'+esc(L.n)+' · <a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div><div class="val time" style="margin:0">'+esc(heTime(d))+'</div>'+
-   '<div class="small" style="margin-top:6px">שיריאל רואה את העדכון אצלה אוטומטית.</div></div>'+calBlock(L,d);
-  bindCal(L,d);window.scrollTo(0,0);
+   '<div class="small" style="margin-top:6px">שיריאל רואה את העדכון אצלה אוטומטית.</div></div>'+
+   (isDone?'<div class="card done"><b>✔️ סימנת שהשיחה בוצעה</b></div>':(L.id?'<div class="card"><button class="ok" id="bDone">✔️ השיחה בוצעה</button><div class="small" style="margin-top:6px">ללחוץ אחרי שדיברת עם התלמיד בשיחת ההיכרות.</div></div>':'')+calBlock(L,d))+
+   (ls('noyKey')?'<button class="ghost" id="bAll">📋 כל הלידים שלי</button>':'');
+  if(!isDone)bindCal(L,d);
+  var ba=document.getElementById('bAll');if(ba)ba.onclick=function(){history.pushState(null,'','#noy='+ls('noyKey'));noyList()};
+  var bd=document.getElementById('bDone');if(bd)bd.onclick=function(){send(L,{kind:'done'},bd)};window.scrollTo(0,0);
 }
+
+function noyList(){
+  var K=ls('noyKey');
+  app.innerHTML='<h1>הלידים ושיחות ההיכרות שלי</h1><div class="card">טוען...</div>';
+  api({action:'noylist',k:K}).then(function(j){
+    if(!j.ok){app.innerHTML='<div class="card">'+esc(j.msg||'שגיאה')+'</div>';return}
+    var open=j.leads.filter(function(L){return L.status==='ממתין לנוי'||L.status==='ממתין לתיאום'}),done=j.leads.filter(function(L){return open.indexOf(L)<0});
+    function row(L){var d=parseLocal(L.fin)||parseLocal(L.t),w=L.status==='ממתין לנוי',s=L.status==='ממתין לתיאום';
+      var pill=s?'<span class="pill p-wait">צריך לתאם שעה</span>':w?'<span class="pill p-wait">מחכה לאישור שלך</span>':L.status==='השיחה בוצעה'?'<span class="pill p-ch">בוצעה ✔️</span>':'<span class="pill p-ok">נקבע, צריך לבצע</span>';
+      return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a>'+(d?' · '+esc(heTime(d)):'')+'</div>'+
+        (L.note?'<div class="small" style="color:#7a4b00;font-weight:700">'+esc(L.note)+'</div>':'')+
+        '<a class="btn '+(w||s?'primary':'ghost')+'" style="padding:9px" href="#id='+esc(L.id)+'" data-id="'+esc(L.id)+'">'+(s?'קביעת שעה':w?'אישור או שינוי שעה':'פרטים והוספה ליומן')+'</a></div>'}
+    app.innerHTML='<h1>הלידים ושיחות ההיכרות שלי</h1>'+
+      '<div class="warn">שינוי או קביעת שעה רק אחרי שיחה טלפונית עם התלמיד ושהוא הסכים.</div>'+
+      '<div class="card"><div class="step">מחכים לך ('+open.length+')</div>'+(open.length?open.map(row).join(''):'<div class="small">אין, הכול מתואם ✓</div>')+'</div>'+
+      '<div class="card"><div class="step">שיחות קרובות</div>'+(done.length?done.map(row).join(''):'<div class="small">אין</div>')+'</div>'+SHORTCUT_HELP.replace('<details>','<details style="margin:0 4px">');
+    [].forEach.call(app.querySelectorAll('a[data-id]'),function(a){a.onclick=function(e){e.preventDefault();history.pushState(null,'','#id='+a.getAttribute('data-id'));noyLoad(a.getAttribute('data-id'))}});
+  }).catch(function(){app.innerHTML='<div class="card">אין חיבור כרגע</div>'});
+}
+window.addEventListener('popstate',function(){if(/#noy=|^$/.test(location.hash)&&ls('noyKey'))noyList()});
 
 /* ---------- Shiriel ---------- */
 function adminView(tab){
@@ -202,13 +228,13 @@ function adminView(tab){
     body.innerHTML='<div class="card">טוען...</div>';
     api({action:'list',k:K}).then(function(j){
       if(!j.ok){body.innerHTML='<div class="card">'+esc(j.msg||'שגיאה')+'</div>';return}
-      var now=new Date(),wait=j.leads.filter(function(L){return L.status==='ממתין לנוי'}),rest=j.leads.filter(function(L){return L.status!=='ממתין לנוי'});
-      function row(L){var req=parseLocal(L.t),fin=parseLocal(L.fin),w=L.status==='ממתין לנוי',hrs=w?Math.round((req-now)/360000)/10:0;
-        var pill=w?'<span class="pill p-wait">ממתין</span>':(L.status.indexOf('שונה')===0?'<span class="pill p-ch">שונתה שעה</span>':'<span class="pill p-ok">אושר</span>');
-        return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small">'+esc(L.p)+' · ביקש '+esc(heTime(req))+'</div>'+
+      var now=new Date(),wait=j.leads.filter(function(L){return L.status==='ממתין לנוי'||L.status==='ממתין לתיאום'}),rest=j.leads.filter(function(L){return wait.indexOf(L)<0});
+      function row(L){var req=parseLocal(L.t),fin=parseLocal(L.fin),w=L.status==='ממתין לנוי'||L.status==='ממתין לתיאום',hrs=w&&req?Math.round((req-now)/360000)/10:0;
+        var pill=w?'<span class="pill p-wait">'+(req?'ממתין':'ממתין לתיאום')+'</span>':L.status==='השיחה בוצעה'?'<span class="pill p-ch">השיחה בוצעה ✔️</span>':(L.status.indexOf('שונה')===0?'<span class="pill p-ch">שונתה שעה</span>':'<span class="pill p-ok">אושר</span>');
+        return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small">'+esc(L.p)+' · '+(req?'ביקש '+esc(heTime(req)):'עוד לא נקבעה שעה')+'</div>'+(L.note?'<div class="small" style="color:#7a4b00">'+esc(L.note)+'</div>':'')+
          (fin&&L.fin!==L.t?'<div class="small">נקבע: <b>'+esc(heTime(fin))+'</b></div>':'')+
-         (w?'<div class="small" style="color:#a12a2a">'+(hrs>0?'השיחה בעוד '+hrs+' שעות':'השעה עברה')+' · נשלח '+esc(L.created)+'</div>'+
-           '<a class="btn ghost" style="padding:9px" target="_blank" rel="noopener" href="'+esc(wa(ls('noyWa'),'נוי, עוד לא ענית על הליד '+L.n+' ('+heTime(req)+'). אפשר לאשר או לשנות שעה כאן: '+location.href.split('#')[0]+'#id='+L.id))+'">💬 תזכורת לנוי בוואטסאפ</a>'
+         (w?'<div class="small" style="color:#a12a2a">'+(!req?'ממתין שנוי תתאם שעה':hrs>0?'השיחה בעוד '+hrs+' שעות':'השעה עברה')+' · נשלח '+esc(L.created)+'</div>'+
+           '<a class="btn ghost" style="padding:9px" target="_blank" rel="noopener" href="'+esc(wa(ls('noyWa'),'נוי, עוד לא ענית על הליד '+L.n+(req?' ('+heTime(req)+')':'')+'. אפשר לאשר או לשנות שעה כאן: '+location.href.split('#')[0]+'#id='+L.id))+'">💬 תזכורת לנוי בוואטסאפ</a>'
            :'<div class="small">נוי ענתה '+esc(L.answered)+(L.intro?' · שיחות היכרות: '+esc(L.intro):'')+'</div>')+'</div>'}
       body.innerHTML='<div class="card"><div class="step">ממתינים לתשובה של נוי ('+wait.length+')</div>'+(wait.length?wait.map(row).join(''):'<div class="small">אין, הכול טופל ✓</div>')+'</div>'+
         '<div class="card"><div class="step">טופלו (3 שבועות אחרונים)</div>'+(rest.length?rest.map(row).join(''):'<div class="small">עדיין אין</div>')+'</div>'+
@@ -221,11 +247,13 @@ function val(id){return document.getElementById(id).value.trim()}
 
 /* ---------- route ---------- */
 var h=location.hash,m;
-if((m=/[#&]k=([0-9a-f]{16,64})/.exec(h))){ls('leadKey',m[1]);history.replaceState(null,'',location.pathname);adminView('list')}
+if((m=/[#&]noy=([0-9a-f]{16,64})/.exec(h))){ls('noyKey',m[1]);noyList()}
+else if((m=/[#&]k=([0-9a-f]{16,64})/.exec(h))){ls('leadKey',m[1]);history.replaceState(null,'',location.pathname);adminView('list')}
 else if((m=/[#&]id=([0-9a-f]{8,40})/.exec(h)))noyLoad(m[1]);
 else if((m=/[#&]l=([^&]+)/.exec(h))){try{var L=b64d(m[1]);noyView(L);document.getElementById('bOk').onclick=function(){noyAnswered({n:L.n,p:L.p,t:L.t,status:'אושר'},true)};
   document.getElementById('bSaveChange').onclick=function(){var v=document.getElementById('newT').value;if(!parseLocal(v)){alert('צריך לבחור תאריך ושעה');return}if(!document.getElementById('agreed').checked){alert('אפשר לשנות שעה רק אחרי שיחה טלפונית עם התלמיד.');return}noyAnswered({n:L.n,p:L.p,t:L.t,fin:v,status:'שונה'},true)}}catch(e){app.innerHTML='<div class="card">הקישור לא תקין</div>'}}
 else if(ls('leadKey'))adminView('list');
+else if(ls('noyKey'))noyList();
 else app.innerHTML='<div class="card">דף פרטי. פותחים אותו מהקישור שנשלח אלייך.</div>';
 })();
 </script>
