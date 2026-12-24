@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>ליד חדש לשיחת היכרות</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" id="appTitle" content="הלידים שלי">
+<meta name="theme-color" content="#d6457a">
+<script>
+/* באייפון כתובת הקיצור נשמרת כמו שהיא (כולל הקישור האישי), לכן manifest רק באנדרואיד/מחשב */
+(function(){var ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var admin=/[#&]k=/.test(location.hash)||(!/[#&](noy|id|l)=/.test(location.hash)&&(function(){try{return !!localStorage.getItem('leadKey')}catch(e){return false}})());
+document.getElementById('appTitle').setAttribute('content',admin?'לידים לנוי':'הלידים שלי');document.title=admin?'לידים לנוי':'הלידים שלי';
+if(!ios){var l=document.createElement('link');l.rel='manifest';l.href='lead-manifest.json';document.head.appendChild(l)}})();
+</script>
 <style>
 :root{--bg:#f6f1ec;--card:#fff;--ink:#1d1a17;--mut:#7a716a;--pink:#d6457a;--pinkd:#b23562;--ok:#1f8a4c;--line:#e7ddd4}
 *{box-sizing:border-box}
