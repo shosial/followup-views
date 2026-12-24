@@ -65,6 +65,8 @@ function b64d(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='='
 function pad(n){return(n<10?'0':'')+n}
 function parseLocal(s){var m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]):null}
 function toLocalInput(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+function heT(L,d){return heTime(d)+(d&&L&&L.e?'–'+L.e:'')}
+function endD(L,d){if(L&&L.e){var m=/^(\d\d):(\d\d)$/.exec(L.e);if(m){var e=new Date(d);e.setHours(+m[1],+m[2],0,0);if(e>d)return e}}return new Date(d.getTime()+30*60000)}
 function heTime(d){if(!d)return'—';return'יום '+DAYS[d.getDay()]+', '+d.getDate()+'/'+(d.getMonth()+1)+' בשעה '+pad(d.getHours())+':'+pad(d.getMinutes())}
 function utc(d){return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+'00Z'}
 function intlPhone(p){var d=String(p||'').replace(/\D/g,'');if(d.indexOf('0')===0)d='972'+d.slice(1);return d}
@@ -77,10 +79,10 @@ function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localSt
 
 function evTitle(L){return 'שיחת היכרות - '+L.n}
 function evDetails(L){return 'טלפון: '+L.p+(L.note?'\nהערה: '+L.note:'')}
-function gcalLink(L,d){var e=new Date(d.getTime()+30*60000);
+function gcalLink(L,d){var e=endD(L,d);
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(evTitle(L))+'&dates='+utc(d)+'/'+utc(e)+'&details='+encodeURIComponent(evDetails(L))+'&ctz=Asia/Jerusalem'}
 function icsEsc(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
-function downloadIcs(L,d){var e=new Date(d.getTime()+30*60000);
+function downloadIcs(L,d){var e=endD(L,d);
   var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//lead-link//HE','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
   'UID:'+(L.id||Date.now())+'-'+d.getTime()+'@lead-link','DTSTAMP:'+utc(new Date()),'DTSTART:'+utc(d),'DTEND:'+utc(e),
   'SUMMARY:'+icsEsc(evTitle(L)),'DESCRIPTION:'+icsEsc(evDetails(L)),
@@ -118,7 +120,7 @@ function hide(id){document.getElementById(id).classList.add('hide')}
 function leadCard(L){var req=parseLocal(L.t);
   return '<div class="card"><div class="lbl">שם</div><div class="val">'+esc(L.n)+'</div>'+
   '<div class="lbl">טלפון</div><div class="val"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div>'+
-  '<div class="lbl">השעה שהתלמיד ביקש</div><div class="val time">'+(req?esc(heTime(req)):'עדיין לא נקבעה')+'</div>'+
+  '<div class="lbl">השעה שהתלמיד ביקש</div><div class="val time">'+(req?esc(heT(L,req)):'עדיין לא נקבעה')+'</div>'+
   (L.note?'<div class="lbl">הערה משיריאל</div><div class="val" style="font-weight:400">'+esc(L.note)+'</div>':'')+'</div>'}
 
 /* ---------- Noy ---------- */
@@ -140,6 +142,7 @@ function noyView(L){
   '<div id="changeBox" class="card hide"><div class="step">שינוי שעה</div>'+
   '<div class="warn">קודם מתקשרים לתלמיד וקובעים איתו שעה חדשה. רק אחרי שהוא הסכים, ממלאים כאן.</div>'+
   '<div class="lbl">השעה החדשה שקבעת עם התלמיד</div><input type="datetime-local" id="newT" value="'+(req?toLocalInput(req):'')+'">'+
+  '<div class="lbl">עד שעה (לא חובה, לטווח שעות כמו 14:00-16:00)</div><input type="time" id="newE" value="'+esc(L.e||'')+'">'+
   '<label class="chk"><input type="checkbox" id="agreed"> דיברתי עם התלמיד בטלפון והוא אישר את השעה החדשה</label>'+
   '<button class="primary" id="bSaveChange">שמירת השעה החדשה</button><button class="ghost" id="bBack">חזרה</button></div>'+
   '<div id="msg" class="small"></div>';
@@ -152,7 +155,7 @@ function noyView(L){
     var v=document.getElementById('newT').value,d=parseLocal(v);
     if(!d){alert('צריך לבחור תאריך ושעה');return}
     if(!document.getElementById('agreed').checked){alert('אפשר לשנות שעה רק אחרי שיחה טלפונית עם התלמיד. סמני שדיברת איתו והוא הסכים.');return}
-    send(L,{kind:'change',t:v,agreed:true},this)};
+    send(L,{kind:'change',t:v,e:document.getElementById('newE').value,agreed:true},this)};
 }
 function send(L,b,btn){
   btn.disabled=true;var old=btn.textContent;btn.textContent='שומר...';
@@ -166,7 +169,7 @@ function noyAnswered(L,fresh){
   var d=parseLocal(L.fin)||parseLocal(L.t),changed=L.status.indexOf('שונה')===0,isDone=L.status==='השיחה בוצעה';
   app.innerHTML='<h1>'+(fresh?'נשמר, תודה!':'הליד כבר טופל')+'</h1>'+
    '<div class="card done"><div class="step">'+(changed?'השעה החדשה (תואמה עם התלמיד)':'השעה שאושרה')+'</div>'+
-   '<div class="val">'+esc(L.n)+' · <a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div><div class="val time" style="margin:0">'+esc(heTime(d))+'</div>'+
+   '<div class="val">'+esc(L.n)+' · <a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a></div><div class="val time" style="margin:0">'+esc(heT(L,d))+'</div>'+
    '<div class="small" style="margin-top:6px">שיריאל רואה את העדכון אצלה אוטומטית.</div></div>'+
    (isDone?'<div class="card done"><b>✔️ סימנת שהשיחה בוצעה</b></div>':(L.id?'<div class="card"><button class="ok" id="bDone">✔️ השיחה בוצעה</button><div class="small" style="margin-top:6px">ללחוץ אחרי שדיברת עם התלמיד בשיחת ההיכרות.</div></div>':'')+calBlock(L,d))+
    (ls('noyKey')?'<button class="ghost" id="bAll">📋 כל הלידים שלי</button>':'');
@@ -183,7 +186,7 @@ function noyList(){
     var open=j.leads.filter(function(L){return L.status==='ממתין לנוי'||L.status==='ממתין לתיאום'}),done=j.leads.filter(function(L){return open.indexOf(L)<0});
     function row(L){var d=parseLocal(L.fin)||parseLocal(L.t),w=L.status==='ממתין לנוי',s=L.status==='ממתין לתיאום';
       var pill=s?'<span class="pill p-wait">צריך לתאם שעה</span>':w?'<span class="pill p-wait">מחכה לאישור שלך</span>':L.status==='השיחה בוצעה'?'<span class="pill p-ch">בוצעה ✔️</span>':'<span class="pill p-ok">נקבע, צריך לבצע</span>';
-      return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a>'+(d?' · '+esc(heTime(d)):'')+'</div>'+
+      return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small"><a href="tel:'+esc(L.p)+'">'+esc(L.p)+'</a>'+(d?' · '+esc(heT(L,d)):'')+'</div>'+
         (L.note?'<div class="small" style="color:#7a4b00;font-weight:700">'+esc(L.note)+'</div>':'')+
         '<a class="btn '+(w||s?'primary':'ghost')+'" style="padding:9px" href="#id='+esc(L.id)+'" data-id="'+esc(L.id)+'">'+(s?'קביעת שעה':w?'אישור או שינוי שעה':'פרטים והוספה ליומן')+'</a></div>'}
     app.innerHTML='<h1>הלידים ושיחות ההיכרות שלי</h1>'+
@@ -208,10 +211,11 @@ function adminView(tab){
     body.innerHTML='<div class="card"><div class="lbl">שם התלמיד</div><input id="n">'+
      '<div class="lbl">טלפון</div><input id="p" inputmode="tel">'+
      '<div class="lbl">השעה שהתלמיד ביקש</div><input type="datetime-local" id="t">'+
+     '<div class="lbl">עד שעה (לא חובה, לטווח שעות כמו 14:00-16:00)</div><input type="time" id="e">'+
      '<div class="lbl">הערה לנוי (לא חובה)</div><textarea id="note" rows="2"></textarea>'+
      '<button class="primary" id="bSend">💬 שמירה ושליחה לנוי בוואטסאפ</button><div class="small" id="out" style="margin-top:8px"></div></div>';
     document.getElementById('bSend').onclick=function(){
-      var btn=this,b={action:'create',k:K,n:val('n'),p:val('p'),t:val('t'),note:val('note')};
+      var btn=this,b={action:'create',k:K,n:val('n'),p:val('p'),t:val('t'),e:val('e'),note:val('note')};
       if(!b.n||!b.p||!b.t){alert('צריך שם, טלפון ושעה');return}
       if(!ls('noyWa')){alert('קודם להכניס בהגדרות את הוואטסאפ של נוי');return}
       var w=window.open('about:blank','_blank');btn.disabled=true;btn.textContent='שומר...';
@@ -245,8 +249,8 @@ function adminView(tab){
       var now=new Date(),wait=j.leads.filter(function(L){return L.status==='ממתין לנוי'||L.status==='ממתין לתיאום'}),rest=j.leads.filter(function(L){return wait.indexOf(L)<0});
       function row(L){var req=parseLocal(L.t),fin=parseLocal(L.fin),w=L.status==='ממתין לנוי'||L.status==='ממתין לתיאום',hrs=w&&req?Math.round((req-now)/360000)/10:0;
         var pill=w?'<span class="pill p-wait">'+(req?'ממתין':'ממתין לתיאום')+'</span>':L.status==='השיחה בוצעה'?'<span class="pill p-ch">השיחה בוצעה ✔️</span>':(L.status.indexOf('שונה')===0?'<span class="pill p-ch">שונתה שעה</span>':'<span class="pill p-ok">אושר</span>');
-        return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small">'+esc(L.p)+' · '+(req?'ביקש '+esc(heTime(req)):'עוד לא נקבעה שעה')+'</div>'+(L.note?'<div class="small" style="color:#7a4b00">'+esc(L.note)+'</div>':'')+
-         (fin&&L.fin!==L.t?'<div class="small">נקבע: <b>'+esc(heTime(fin))+'</b></div>':'')+
+        return '<div class="lead"><b>'+esc(L.n)+'</b>'+pill+'<div class="small">'+esc(L.p)+' · '+(req?'ביקש '+esc(fin&&L.fin!==L.t?heTime(req):heT(L,req)):'עוד לא נקבעה שעה')+'</div>'+(L.note?'<div class="small" style="color:#7a4b00">'+esc(L.note)+'</div>':'')+
+         (fin&&L.fin!==L.t?'<div class="small">נקבע: <b>'+esc(heT(L,fin))+'</b></div>':'')+
          (w?'<div class="small" style="color:#a12a2a">'+(!req?'ממתין שנוי תתאם שעה':hrs>0?'השיחה בעוד '+hrs+' שעות':'השעה עברה')+' · נשלח '+esc(L.created)+'</div>'+
            '<a class="btn ghost" style="padding:9px" target="_blank" rel="noopener" href="'+esc(wa(ls('noyWa'),'נוי, עוד לא ענית על הליד '+L.n+(req?' ('+heTime(req)+')':'')+'. אפשר לאשר או לשנות שעה כאן: '+location.href.split('#')[0]+'#id='+L.id))+'">💬 תזכורת לנוי בוואטסאפ</a>'
            :'<div class="small">נוי ענתה '+esc(L.answered)+(L.intro?' · שיחות היכרות: '+esc(L.intro):'')+'</div>')+'</div>'}
